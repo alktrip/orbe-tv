@@ -1,0 +1,142 @@
+/* Orbe's night palette (app/ui/theme/Theme.kt). Sizes in vh so 720p and 1080p TVs look the same. */
+:root {
+  --night: #0B1020;
+  --raised: #141B30;
+  --high: #1E2742;
+  --amber: #FFB547;
+  --sky: #7FC8F8;
+  --mist: #E4E8F5;
+  --dim: #A3ABC3;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 80% 50%, #142046 0%, var(--night) 60%);
+  color: var(--mist);
+  font-family: "Google Sans", Roboto, "Noto Sans", system-ui, sans-serif;
+}
+
+#audio { display: none; }
+
+#stage {
+  position: absolute; inset: 0;
+  transition: transform 4s ease-in-out;
+}
+
+/* The Earth, large, half out of the screen on the right. */
+#globe-wrap {
+  position: absolute;
+  top: 50%; right: -22vh;
+  width: 104vh; height: 104vh;
+  transform: translateY(-50%);
+}
+#globe { width: 100%; height: 100%; transition: opacity 1.2s ease; }
+#globe.fading { opacity: 0.15; }
+/* Fades the globe into the text side so the words stay readable. */
+#stage::before {
+  content: ""; position: absolute; inset: -5vh;
+  background: linear-gradient(90deg, rgba(11,16,32,0.92) 0%, rgba(11,16,32,0.7) 40%, rgba(11,16,32,0) 62%);
+  z-index: 1; pointer-events: none;
+}
+#brand, #idle, #now, #station { z-index: 2; }
+
+/* The station on the globe: an amber dot with a slow pulse. */
+#dot { position: absolute; width: 0; height: 0; }
+#dot[hidden] { display: none; }
+#dot::before, #dot span {
+  content: ""; position: absolute;
+  left: -1.1vh; top: -1.1vh; width: 2.2vh; height: 2.2vh;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 2vh 0.4vh rgba(255,181,71,0.7);
+}
+#dot span { animation: pulse 2.6s ease-out infinite; background: transparent; border: 0.35vh solid var(--amber); box-shadow: none; }
+@keyframes pulse {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(4.5); opacity: 0; }
+}
+
+#brand {
+  position: absolute; top: 6vh; left: 6vw;
+  display: flex; align-items: center; gap: 1.4vh;
+  font-size: 3.4vh; font-weight: 500; letter-spacing: 0.04em;
+  color: var(--mist);
+}
+#brand img { height: 5vh; }
+
+/* Waiting for a station. */
+#idle {
+  position: absolute; left: 6vw; top: 50%;
+  transform: translateY(-50%);
+}
+#idle img { height: 16vh; }
+#idle h1 { font-size: 11vh; font-weight: 500; margin-top: 2vh; letter-spacing: 0.02em; }
+#idle p { font-size: 4vh; color: var(--dim); margin-top: 1vh; }
+#idle[hidden], #now[hidden], #station[hidden], #brand[hidden] { display: none; }
+
+/* What plays: cover (or the station's logo) and the song. */
+#now {
+  position: absolute; left: 6vw; top: 19vh;
+  width: 54vw;
+  display: flex; align-items: center; gap: 4vh;
+}
+#art {
+  flex: none;
+  width: 38vh; height: 38vh;
+  border-radius: 2.4vh;
+  background: var(--high);
+  overflow: hidden;
+  box-shadow: 0 3vh 7vh rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center;
+}
+#art img { width: 100%; height: 100%; object-fit: cover; }
+#art.logo { background: #fff; }
+#art.logo img { width: 78%; height: 78%; object-fit: contain; }
+#art.empty img { display: none; }
+#art.empty::after { content: ""; width: 40%; height: 40%; background: url(logo.svg) center/contain no-repeat; }
+
+#text { min-width: 0; }
+#status {
+  font-size: 2.6vh; color: var(--amber); letter-spacing: 0.08em; text-transform: uppercase;
+  min-height: 3.4vh; margin-bottom: 1.2vh;
+}
+#title {
+  font-size: 7vh; line-height: 1.12; font-weight: 600;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  text-shadow: 0 0.3vh 2vh rgba(0,0,0,0.6);
+}
+#subtitle {
+  font-size: 4.2vh; font-weight: 400; color: var(--dim); margin-top: 1.6vh;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* The station, at the bottom. */
+#station {
+  position: absolute; left: 6vw; bottom: 7vh;
+  width: 60vw;
+  display: flex; align-items: center; gap: 2.4vh;
+  padding: 2vh 2.6vh;
+  border-radius: 2.4vh;
+  background: rgba(20,27,48,0.82);
+  backdrop-filter: blur(1vh);
+}
+#logo { width: 9vh; height: 9vh; border-radius: 1.6vh; background: #fff; object-fit: contain; flex: none; }
+#logo.missing { visibility: hidden; width: 0; margin-right: -2.4vh; }
+#station > div:nth-child(2) { min-width: 0; flex: 1; }
+#name { font-size: 3.6vh; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#place { font-size: 2.8vh; color: var(--dim); margin-top: 0.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#live {
+  flex: none;
+  display: flex; align-items: center; gap: 1vh;
+  font-size: 2.4vh; font-weight: 600; letter-spacing: 0.1em;
+  color: var(--amber);
+  padding: 1vh 1.8vh; border-radius: 5vh;
+  border: 0.25vh solid rgba(255,181,71,0.6);
+}
+#live span { width: 1.4vh; height: 1.4vh; border-radius: 50%; background: var(--amber); animation: blink 1.6s ease-in-out infinite; }
+#live.off { color: var(--dim); border-color: rgba(163,171,195,0.4); }
+#live.off span { background: var(--dim); animation: none; }
+@keyframes blink { 50% { opacity: 0.25; } }

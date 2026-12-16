@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Orbe en la tele</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <audio id="audio"></audio>
+  <div id="stage">
+    <div id="globe-wrap">
+      <canvas id="globe" width="900" height="900"></canvas>
+      <div id="dot"><span></span></div>
+    </div>
+
+    <header id="brand">
+      <img src="logo.svg" alt="">
+      <span>Orbe</span>
+    </header>
+
+    <section id="idle">
+      <img src="logo.svg" alt="">
+      <h1>Orbe</h1>
+      <p>La radio del mundo</p>
+    </section>
+
+    <main id="now" hidden>
+      <div id="art"><img id="cover" alt=""></div>
+      <div id="text">
+        <div id="status"></div>
+        <h1 id="title"></h1>
+        <h2 id="subtitle"></h2>
+      </div>
+    </main>
+
+    <footer id="station" hidden>
+      <img id="logo" alt="">
+      <div>
+        <div id="name"></div>
+        <div id="place"></div>
+      </div>
+      <div id="live"><span></span>EN VIVO</div>
+    </footer>
+  </div>
+
+  <!-- Google's Cast receiver framework; left out when the page is opened in a browser with ?demo. -->
+  <script>
+    if (!/[?&]demo/.test(location.search)) {
+      document.write('<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"><\/script>');
+    }
+  </script>
+  <script src="globe.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
