@@ -41,7 +41,21 @@
     return typeof stationId === 'string' && (stationId === messageId || stationId.endsWith(messageId));
   }
 
-  const api = { readCity, cityLayout, belongsTo };
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+  /**
+   * Where the globe turns for [station]: its own place, with a dot; or, when only its country is
+   * known, the country's main city (the phone's `view`), without a dot. Null: the default view.
+   */
+  function globeTarget(station) {
+    if (!station) return null;
+    if (isNum(station.lat) && isNum(station.lon)) return { lat: station.lat, lon: station.lon, dot: true };
+    const v = station.view;
+    if (v && isNum(v.lat) && isNum(v.lon)) return { lat: v.lat, lon: v.lon, dot: false };
+    return null;
+  }
+
+  const api = { readCity, cityLayout, belongsTo, globeTarget };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.OrbeCity = api;
 })();

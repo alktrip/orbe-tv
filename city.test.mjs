@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { readCity, cityLayout, belongsTo } = createRequire(import.meta.url)('./city.js');
+const { readCity, cityLayout, belongsTo, globeTarget } = createRequire(import.meta.url)('./city.js');
 
 const station = { place: 'Bouches-du-Rhône, Francia' };
 
@@ -53,4 +53,12 @@ test('a city message only counts for the station it was sent for', () => {
   assert.equal(belongsTo('orbe:favorites|aaaa', '9617a958-0601-11e8-ae97-52543be04c81'), false);
   // Without an id (an older phone) the message is taken.
   assert.equal(belongsTo('aaaa', null), true);
+});
+
+test('the globe faces the station, or its country when only that is known', () => {
+  assert.deepEqual(globeTarget({ lat: 43.3, lon: 5.37, view: { lat: 46.6, lon: 2.4 } }), { lat: 43.3, lon: 5.37, dot: true });
+  // Only the country: face it, without a dot, since where the station is is unknown.
+  assert.deepEqual(globeTarget({ lat: null, lon: null, view: { lat: 48.86, lon: 2.35 } }), { lat: 48.86, lon: 2.35, dot: false });
+  assert.equal(globeTarget({ lat: null, lon: null, view: null }), null);
+  assert.equal(globeTarget({ lat: null, lon: null, view: { lat: 'x', lon: 2 } }), null);
 });

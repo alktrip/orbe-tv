@@ -4,7 +4,8 @@
 // What it receives from the phone:
 //  - LOAD: the stream and, in media.customData, the station (name, place, logo, lat/lon, …).
 //  - On the "urn:x-cast:app.orbe" channel, JSON messages:
-//      {type: "station", tz, flag, place, lat, lon}   when a station starts (its time zone);
+//      {type: "station", tz, flag, place, lat, lon, view}  when a station starts (its time zone;
+//                                                     view {lat, lon}: its country, when only that is known);
 //      {type: "song", title, artist, cover}           whenever the song changes (title null: none);
 //      {type: "city", id, city, photo, weather}       the station's town (all null: none, or switched off);
 //                                                     id is the station's uuid, to drop late answers.
@@ -111,8 +112,8 @@ function render() {
   setImage(logo, station.logo, () => logo.classList.add('missing'));
   $('live').classList.toggle('off', player !== 'PLAYING');
 
-  const hasPlace = Number.isFinite(station.lat) && Number.isFinite(station.lon);
-  if (hasPlace) faceGlobe(station.lat, station.lon, true);
+  const target = OrbeCity.globeTarget(station);
+  if (target) faceGlobe(target.lat, target.lon, target.dot);
   else faceGlobe(DEFAULT_VIEW[0], DEFAULT_VIEW[1], false);
 }
 
@@ -242,6 +243,7 @@ function onLoad(media) {
     lat: num(custom.lat),
     lon: num(custom.lon),
     tz: text(custom.tz, 64) || (previous && previous.id === id ? previous.tz : null),
+    view: previous && previous.id === id ? previous.view : null,
     logo: text(custom.favicon, 2000) || (meta.images && meta.images[0] && meta.images[0].url),
     tags: text(custom.tags),
     quality: text(custom.album),
@@ -276,6 +278,8 @@ function onMessage(data) {
     s.country = text(message.country) || s.country;
     s.lat = num(message.lat) ?? s.lat;
     s.lon = num(message.lon) ?? s.lon;
+    const view = message.view && typeof message.view === 'object' ? message.view : null;
+    s.view = view && num(view.lat) !== null && num(view.lon) !== null ? { lat: num(view.lat), lon: num(view.lon) } : s.view;
     s.tags = text(message.tags) || s.tags;
     render();
   }
@@ -325,6 +329,7 @@ function startReceiver() {
 /** Opened in a browser with ?demo: plays nothing, shows made-up data, to check the layout. */
 function startDemo(kind) {
   if (kind === 'photo' || kind === 'nophoto') return startCityDemo(kind === 'photo');
+  if (kind === 'country') return startCountryDemo();
   const tokyo = kind === 'day';
   onLoad({
     contentId: 'demo',
@@ -361,6 +366,16 @@ function startCityDemo(withPhoto) {
     weather: '14° 🌦️ Llovizna',
   });
   render();
+}
+
+/** ?demo=country: a station that only says its country (Germany): the globe faces it, no dot. */
+function startCountryDemo() {
+  onLoad({
+    contentId: 'demo-country',
+    customData: { id: 'demo-country', title: 'EuroDance 90', place: 'Alemania', cc: 'DE', tz: 'Europe/Berlin', favicon: 'logo.svg' },
+  });
+  state.player = 'PLAYING';
+  onMessage({ type: 'station', tz: 'Europe/Berlin', view: { lat: 52.52, lon: 13.4 } });
 }
 
 async function main() {
