@@ -9,6 +9,9 @@
 <body>
   <audio id="audio"></audio>
   <div id="stage">
+    <!-- The station's town, when the phone found a photo of it: two layers, to fade one into the next. -->
+    <div id="photos"><div class="photo"></div><div class="photo"></div></div>
+    <div id="credit" hidden>Foto: Wikimedia Commons</div>
     <div id="globe-wrap">
       <canvas id="globe" width="900" height="900"></canvas>
       <div id="dot"><span></span></div>
@@ -51,6 +54,7 @@
     }
   </script>
   <script src="globe.js"></script>
+  <script src="city.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

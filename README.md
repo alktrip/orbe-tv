@@ -5,11 +5,12 @@ receptor estándar de Google) y muestra la canción, su portada, la emisora, su 
 y el globo con el día y la noche.
 
 - `index.html`, `style.css`, `app.js`: la pantalla y la comunicación con el teléfono.
+- `city.js`: la foto, el nombre y el clima de la ciudad de la emisora (pruebas: `node --test`).
 - `globe.js`: el globo, con los contornos de `earth/` (Natural Earth, dominio público; los mismos
   que usa la app).
 - Para ver el diseño en un navegador: `python3 -m http.server` en esta carpeta y abrir
-  `index.html?demo` (también `?demo=day`, `?demo=long`, `?demo=buffering`, `?demo=paused`, `?demo=idle`).
+  `index.html?demo` (también `?demo=photo`, `?demo=nophoto`, `?demo=day`, `?demo=long`, `?demo=buffering`, `?demo=paused`, `?demo=idle`).
 
 La página no guarda nada ni usa cookies. Solo muestra lo que el teléfono le manda.
-Los únicos recursos externos que carga son el marco de Cast de Google y los logos y portadas que
-manda el teléfono.
+Los únicos recursos externos que carga son el marco de Cast de Google y los logos, portadas y
+fotos de la ciudad (de Wikimedia Commons) que manda el teléfono.

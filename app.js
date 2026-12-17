@@ -5,7 +5,9 @@
 //  - LOAD: the stream and, in media.customData, the station (name, place, logo, lat/lon, …).
 //  - On the "urn:x-cast:app.orbe" channel, JSON messages:
 //      {type: "station", tz, flag, place, lat, lon}   when a station starts (its time zone);
-//      {type: "song", title, artist, cover}           whenever the song changes (title null: none).
+//      {type: "song", title, artist, cover}           whenever the song changes (title null: none);
+//      {type: "city", id, city, photo, weather}       the station's town (all null: none, or switched off);
+//                                                     id is the station's uuid, to drop late answers.
 // Everything shown comes from those messages and goes in as plain text (never as HTML).
 'use strict';
 
@@ -22,7 +24,13 @@ const state = {
   station: null, // {id, name, place, country, cc, lat, lon, tz, logo, tags, quality}
   song: null, // {title, artist, cover}
   player: 'IDLE', // IDLE, BUFFERING, PLAYING, PAUSED
+  city: null, // {city, photo, weather}
 };
+
+/** The photo on screen (only once fully loaded) and the one being loaded. */
+let shownPhoto = null;
+let pendingPhoto = null;
+let frontLayer = 0;
 
 let globe = null;
 let facing = null;
@@ -70,6 +78,8 @@ function setImage(img, url, onMissing) {
 function render() {
   const { station, song, player } = state;
   const active = station !== null && player !== 'IDLE';
+  document.body.classList.toggle('with-photo', active && shownPhoto !== null);
+  $('credit').hidden = !(active && shownPhoto !== null);
   $('idle').hidden = active;
   $('brand').hidden = !active;
   $('now').hidden = !active;
@@ -120,15 +130,61 @@ function showLogoAsArt() {
 function renderPlace() {
   const station = state.station;
   if (!station) return;
+  const layout = OrbeCity.cityLayout({ station, city: state.city, photoReady: state.city !== null && shownPhoto === state.city.photo });
   const parts = [];
-  const where = [flagOf(station.cc), station.place || station.country || ''].filter(Boolean).join(' ');
+  const where = [flagOf(station.cc), layout.placeText || ''].filter(Boolean).join(' ');
   if (where) parts.push(where);
   const time = localTime(station.tz);
   if (time) {
     const night = Number.isFinite(station.lat) && Number.isFinite(station.lon) && Globe.isNight(station.lat, station.lon, Date.now());
     parts.push(time + (night ? ' 🌙' : ''));
   }
-  $('place').textContent = parts.join(' · ');
+  const place = $('place');
+  place.textContent = parts.join(' · ');
+  if (layout.weather) {
+    const weather = document.createElement('span');
+    weather.className = 'weather';
+    weather.textContent = layout.weather;
+    place.append(parts.length ? ' · ' : '', weather);
+  }
+}
+
+/** Loads [url] out of sight and fades it in only once it is complete; null fades the photo out. */
+function loadPhoto(url) {
+  pendingPhoto = url;
+  if (url === shownPhoto) return;
+  if (!url) {
+    showPhoto(null);
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    if (pendingPhoto !== url) return;
+    showPhoto(url);
+    render();
+  };
+  // A photo that will not load: the screen stays as it is.
+  img.onerror = () => {
+    if (pendingPhoto === url && shownPhoto !== null) {
+      showPhoto(null);
+      render();
+    }
+  };
+  img.src = url;
+}
+
+function showPhoto(url) {
+  const layers = document.querySelectorAll('#photos .photo');
+  shownPhoto = url;
+  if (!url) {
+    layers.forEach((layer) => layer.classList.remove('shown'));
+    return;
+  }
+  frontLayer = 1 - frontLayer;
+  const front = layers[frontLayer];
+  front.style.backgroundImage = `url("${url.replace(/["\\]/g, encodeURIComponent)}")`;
+  front.classList.add('shown');
+  layers[1 - frontLayer].classList.remove('shown');
 }
 
 function faceGlobe(lat, lon, showDot) {
@@ -190,7 +246,11 @@ function onLoad(media) {
     tags: text(custom.tags),
     quality: text(custom.album),
   };
-  if (!previous || previous.id !== id) state.song = null;
+  if (!previous || previous.id !== id) {
+    state.song = null;
+    state.city = null;
+    loadPhoto(null);
+  }
   render();
 }
 
@@ -200,6 +260,13 @@ function onMessage(data) {
   if (message.type === 'song') {
     const title = text(message.title);
     state.song = title ? { title, artist: text(message.artist), cover: text(message.cover, 2000) } : null;
+    render();
+  } else if (message.type === 'city' && state.station) {
+    if (!OrbeCity.belongsTo(state.station.id, text(message.id, 200))) return;
+    const city = OrbeCity.readCity(message);
+    if (!city) return;
+    state.city = city;
+    loadPhoto(city.photo);
     render();
   } else if (message.type === 'station' && state.station) {
     const s = state.station;
@@ -257,6 +324,7 @@ function startReceiver() {
 
 /** Opened in a browser with ?demo: plays nothing, shows made-up data, to check the layout. */
 function startDemo(kind) {
+  if (kind === 'photo' || kind === 'nophoto') return startCityDemo(kind === 'photo');
   const tokyo = kind === 'day';
   onLoad({
     contentId: 'demo',
@@ -272,6 +340,26 @@ function startDemo(kind) {
   if (kind === 'idle') state.player = 'IDLE';
   if (kind === 'song' || kind === 'paused') onMessage({ type: 'song', title: 'Triste Canción', artist: 'El Tri', cover: '' });
   if (kind === 'long') onMessage({ type: 'song', title: 'Boom Boom Boom (Don\'t Break My Balls Mix) [Extended Radio Edit Remastered 2024]', artist: 'The Outhere Brothers' });
+  render();
+}
+
+/** ?demo=photo and ?demo=nophoto: a station in Marseille, with and without its town's photo. */
+function startCityDemo(withPhoto) {
+  onLoad({
+    contentId: 'demo-city',
+    customData: {
+      id: 'demo-city', title: 'Soul Radio', place: 'Bouches-du-Rhône, Francia', cc: 'FR',
+      lat: 43.3, lon: 5.37, tz: 'Europe/Paris', album: 'AAC+ · 194 kbps', favicon: 'logo.svg',
+    },
+  });
+  state.player = 'PLAYING';
+  onMessage({ type: 'song', title: 'Chain gang', artist: 'Sam Cooke', cover: '' });
+  onMessage({
+    type: 'city',
+    city: 'Marsella',
+    photo: withPhoto ? 'https://commons.wikimedia.org/wiki/Special:FilePath/View%20of%20Marseille%20from%20Notre-Dame%20de%20la%20Garde%204.jpg?width=1920' : null,
+    weather: '14° 🌦️ Llovizna',
+  });
   render();
 }
 
