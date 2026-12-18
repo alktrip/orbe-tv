@@ -297,10 +297,26 @@ function setPlayer(value) {
 
 // ---------- Cast ----------
 
+const startClock = new OrbeStart.StartClock();
+
+/** Shows where the time went when a station was slow to sound, for as long as it takes to read. */
+function followStart(audio) {
+  let hide;
+  ['loadstart', 'loadedmetadata', 'playing'].forEach((step) => audio.addEventListener(step, () => {
+    const line = startClock.mark(step, OrbeStart.ahead(audio));
+    if (!line) return;
+    $('timing').textContent = line;
+    clearTimeout(hide);
+    hide = setTimeout(() => { $('timing').textContent = ''; }, 30000);
+  }));
+}
+
 function startReceiver() {
   const context = cast.framework.CastReceiverContext.getInstance();
   const manager = context.getPlayerManager();
   manager.setMediaElement($('audio'));
+
+  followStart($('audio'));
 
   // A station that takes long to answer must not hold up the next one (see streams.js).
   const cutter = new OrbeStreams.Cutter();
@@ -309,6 +325,8 @@ function startReceiver() {
 
   manager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, (request) => {
     cutter.cut();
+    startClock.chosen();
+    $('timing').textContent = '';
     onLoad(request.media);
     setPlayer('BUFFERING');
     return request;
@@ -316,6 +334,9 @@ function startReceiver() {
   // Asked once the old station is unloaded, right before the new one connects.
   manager.setMediaPlaybackInfoHandler(async (request, config) => {
     await cutter.open(OrbeStreams.inPieces(request.media.contentType));
+    // Seconds of audio a station in pieces puts aside before it sounds. The framework's 10 made
+    // stations whose pieces come slowly start seconds later than on the phone.
+    config.autoResumeDuration = 2;
     return config;
   });
 
