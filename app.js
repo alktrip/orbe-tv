@@ -302,10 +302,21 @@ function startReceiver() {
   const manager = context.getPlayerManager();
   manager.setMediaElement($('audio'));
 
+  // A station that takes long to answer must not hold up the next one (see streams.js).
+  const cutter = new OrbeStreams.Cutter();
+  // The framework brings Shaka on its own; this hears its script load before the framework does.
+  document.addEventListener('load', () => { if (window.shaka) cutter.install(window.shaka); }, true);
+
   manager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, (request) => {
+    cutter.cut();
     onLoad(request.media);
     setPlayer('BUFFERING');
     return request;
+  });
+  // Asked once the old station is unloaded, right before the new one connects.
+  manager.setMediaPlaybackInfoHandler(async (request, config) => {
+    await cutter.open(OrbeStreams.inPieces(request.media.contentType));
+    return config;
   });
 
   const E = cast.framework.events.EventType;
