@@ -258,10 +258,15 @@ function onLoad(media) {
   render();
 }
 
+/** Lets go of a station still connecting when the phone says so (see cancel.js); set once Cast starts. */
+let canceller = null;
+
 function onMessage(data) {
   const message = typeof data === 'string' ? safeJson(data) : data;
   if (!message || typeof message !== 'object') return;
-  if (message.type === 'song') {
+  if (message.type === 'cancel') {
+    if (canceller) canceller.cancel(state.player);
+  } else if (message.type === 'song') {
     const title = text(message.title);
     state.song = title ? { title, artist: text(message.artist), cover: text(message.cover, 2000) } : null;
     render();
@@ -330,9 +335,12 @@ function startReceiver() {
   const cutter = new OrbeStreams.Cutter();
   // The framework brings Shaka on its own; this hears its script load before the framework does.
   document.addEventListener('load', () => { if (window.shaka) cutter.install(window.shaka); }, true);
+  canceller = new OrbeCancel.Canceller($('audio'), cutter);
+  $('audio').addEventListener('loadstart', () => canceller.started());
 
   manager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, (request) => {
     cutter.cut();
+    canceller.loading();
     startClock.chosen();
     $('timing').textContent = '';
     onLoad(request.media);
