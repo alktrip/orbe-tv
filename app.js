@@ -44,6 +44,8 @@ function httpsUrl(url) {
   if (trimmed.startsWith('https://')) return trimmed;
   // An http logo would be blocked on this https page; most hosts serve the same file over https.
   if (trimmed.startsWith('http://')) return 'https://' + trimmed.slice(7);
+  // A picture the phone sent (checked in logo.js).
+  if (trimmed.startsWith('data:image/')) return trimmed;
   // A file of this page (the demo's logo).
   if (/^[\w./-]+$/.test(trimmed) && !trimmed.includes('..')) return trimmed;
   return null;
@@ -244,7 +246,7 @@ function onLoad(media) {
     lon: num(custom.lon),
     tz: text(custom.tz, 64) || (previous && previous.id === id ? previous.tz : null),
     view: previous && previous.id === id ? previous.view : null,
-    logo: text(custom.favicon, 2000) || (meta.images && meta.images[0] && meta.images[0].url),
+    logo: OrbeLogo.keepLogo(previous, id, text(custom.favicon, 2000) || (meta.images && meta.images[0] && meta.images[0].url)),
     tags: text(custom.tags),
     quality: text(custom.album),
   };
@@ -269,6 +271,12 @@ function onMessage(data) {
     if (!city) return;
     state.city = city;
     loadPhoto(city.photo);
+    render();
+  } else if (message.type === 'logo' && state.station) {
+    // The listener's own logo, sent as a picture: the file it lives in stays on the phone.
+    const logo = OrbeLogo.readLogo(message, state.station.id);
+    if (!logo) return;
+    state.station.logo = logo;
     render();
   } else if (message.type === 'station' && state.station) {
     const s = state.station;
