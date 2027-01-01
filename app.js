@@ -9,6 +9,8 @@
 //      {type: "song", title, artist, cover}           whenever the song changes (title null: none);
 //      {type: "city", id, city, photo, weather}       the station's town (all null: none, or switched off);
 //                                                     id is the station's uuid, to drop late answers.
+//      {type: "backdrop", id, key, part, parts, data}  the listener's own photo for the station, in
+//                                                     parts (backdrop.js); it comes before the town's.
 // Everything shown comes from those messages and goes in as plain text (never as HTML).
 'use strict';
 
@@ -26,7 +28,15 @@ const state = {
   song: null, // {title, artist, cover}
   player: 'IDLE', // IDLE, BUFFERING, PLAYING, PAUSED
   city: null, // {city, photo, weather}
+  backdrop: null, // the listener's photo for the station, as a data address
 };
+
+/** The photo behind everything: the listener's own first, else the town's. */
+function photoToShow() {
+  return state.backdrop || (state.city && state.city.photo) || null;
+}
+
+const backdrops = new OrbeBackdrop.Assembler();
 
 /** The photo on screen (only once fully loaded) and the one being loaded. */
 let shownPhoto = null;
@@ -82,7 +92,8 @@ function render() {
   const { station, song, player } = state;
   const active = station !== null && player !== 'IDLE';
   document.body.classList.toggle('with-photo', active && shownPhoto !== null);
-  $('credit').hidden = !(active && shownPhoto !== null);
+  // The credit is for the town's photo, never for the listener's own.
+  $('credit').hidden = !(active && shownPhoto !== null && shownPhoto !== state.backdrop);
   $('idle').hidden = active;
   $('brand').hidden = !active;
   $('now').hidden = !active;
@@ -253,6 +264,8 @@ function onLoad(media) {
   if (!previous || previous.id !== id) {
     state.song = null;
     state.city = null;
+    state.backdrop = null;
+    backdrops.reset();
     loadPhoto(null);
   }
   render();
@@ -275,7 +288,13 @@ function onMessage(data) {
     const city = OrbeCity.readCity(message);
     if (!city) return;
     state.city = city;
-    loadPhoto(city.photo);
+    loadPhoto(photoToShow());
+    render();
+  } else if (message.type === 'backdrop' && state.station) {
+    const photo = backdrops.add(message, state.station.id);
+    if (photo === undefined) return;
+    state.backdrop = photo;
+    loadPhoto(photoToShow());
     render();
   } else if (message.type === 'logo' && state.station) {
     // The listener's own logo, sent as a picture: the file it lives in stays on the phone.
@@ -376,7 +395,11 @@ function startReceiver() {
 
 /** Opened in a browser with ?demo: plays nothing, shows made-up data, to check the layout. */
 function startDemo(kind) {
-  if (kind === 'photo' || kind === 'nophoto') return startCityDemo(kind === 'photo');
+  if (kind === 'photo' || kind === 'nophoto' || kind === 'backdrop') {
+    startCityDemo(kind === 'photo' || kind === 'backdrop');
+    if (kind === 'backdrop') sendDemoBackdrop();
+    return;
+  }
   if (kind === 'country') return startCountryDemo();
   const tokyo = kind === 'day';
   onLoad({
@@ -414,6 +437,26 @@ function startCityDemo(withPhoto) {
     weather: '14° 🌦️ Llovizna',
   });
   render();
+}
+
+/** ?demo=backdrop: the town's photo, then the listener's own one, made here and sent in parts. */
+function sendDemoBackdrop() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 720;
+  const g = canvas.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 1280, 720);
+  sky.addColorStop(0, '#f59e0b');
+  sky.addColorStop(1, '#7c2d12');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 1280, 720);
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  g.font = 'bold 120px sans-serif';
+  g.fillText('Mi foto', 640, 400);
+  const data = canvas.toDataURL('image/jpeg', 0.8);
+  const parts = data.match(/.{1,48000}/g);
+  setTimeout(() => parts.forEach((chunk, part) =>
+    onMessage({ type: 'backdrop', id: 'demo-city', key: 'demo', part, parts: parts.length, data: chunk })), 2500);
 }
 
 /** ?demo=country: a station that only says its country (Germany): the globe faces it, no dot. */

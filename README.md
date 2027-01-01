@@ -7,6 +7,7 @@ y el globo con el día y la noche.
 - `index.html`, `style.css`, `app.js`: la pantalla y la comunicación con el teléfono.
 - `city.js`: la foto, el nombre y el clima de la ciudad de la emisora (pruebas: `node --test`).
 - `logo.js`: el logo que el usuario eligió en el teléfono, que llega como imagen en un mensaje.
+- `backdrop.js`: la foto que el usuario puso de fondo a una emisora, que llega en partes y va antes que la de la ciudad.
 - `cancel.js`: Pausa o Detener mientras la emisora aún conecta: la tele suelta la conexión al momento.
 - `globe.js`: el globo, con los contornos de `earth/` (Natural Earth, dominio público; los mismos
   que usa la app).
